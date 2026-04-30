@@ -1,0 +1,1070 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Sky Push Racing</title>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      background: #000;
+      overflow: hidden;
+      color: white;
+    }
+    #game-container {
+      width: 100vw;
+      height: 100vh;
+      position: relative;
+    }
+    canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+    }
+
+    /* HUD */
+    #hud {
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+      z-index: 10;
+    }
+
+    /* Score */
+    #score-display {
+      position: absolute;
+      top: 20px;
+      left: 20px;
+      font-size: 24px;
+      font-weight: bold;
+      text-shadow: 2px 2px 4px rgba(0,0,0,0.5);
+    }
+
+    /* Combo */
+    #combo-display {
+      position: absolute;
+      top: 60px;
+      left: 20px;
+      font-size: 18px;
+      color: #ffdd00;
+      text-shadow: 2px 2px 4px rgba(0,0,0,0.5);
+      opacity: 0;
+      transition: opacity 0.3s;
+    }
+    #combo-display.active {
+      opacity: 1;
+    }
+
+    /* Speed */
+    #speed-display {
+      position: absolute;
+      top: 20px;
+      right: 20px;
+      font-size: 18px;
+      text-shadow: 2px 2px 4px rgba(0,0,0,0.5);
+    }
+
+    /* Camera indicator */
+    #camera-indicator {
+      position: absolute;
+      bottom: 20px;
+      left: 50%;
+      transform: translateX(-50%);
+      font-size: 14px;
+      padding: 8px 16px;
+      background: rgba(0,0,0,0.5);
+      border-radius: 8px;
+      text-shadow: 2px 2px 4px rgba(0,0,0,0.5);
+    }
+
+    /* Kick meter */
+    #kick-meter {
+      position: absolute;
+      bottom: 60px;
+      left: 50%;
+      transform: translateX(-50%);
+      width: 200px;
+      height: 10px;
+      background: rgba(0,0,0,0.5);
+      border-radius: 5px;
+      overflow: hidden;
+      opacity: 0;
+      transition: opacity 0.3s;
+    }
+    #kick-meter.active {
+      opacity: 1;
+    }
+    #kick-fill {
+      height: 100%;
+      width: 0%;
+      background: linear-gradient(90deg, #00ff00, #ffff00, #ff0000);
+      transition: width 0.1s;
+    }
+
+    /* Menu */
+    #menu {
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      background: rgba(0,0,0,0.8);
+      z-index: 20;
+      pointer-events: all;
+    }
+    #menu h1 {
+      font-size: 48px;
+      margin-bottom: 20px;
+      background: linear-gradient(90deg, #ff6b9d, #c44dff, #667eea);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+    }
+    #menu p {
+      font-size: 18px;
+      color: #888;
+      margin-bottom: 30px;
+    }
+    .menu-btn {
+      padding: 12px 32px;
+      margin: 8px;
+      font-size: 18px;
+      font-weight: bold;
+      border: none;
+      border-radius: 12px;
+      cursor: pointer;
+      transition: all 0.2s;
+      pointer-events: all;
+    }
+    .menu-btn:hover {
+      transform: scale(1.05);
+    }
+    .menu-btn.primary {
+      background: linear-gradient(135deg, #667eea, #764ba2);
+      color: white;
+    }
+    .menu-btn.secondary {
+      background: rgba(255,255,255,0.1);
+      color: white;
+    }
+
+    /* Level select */
+    #level-select {
+      display: none;
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      background: rgba(0,0,0,0.9);
+      z-index: 25;
+      pointer-events: all;
+    }
+    #level-select h2 {
+      font-size: 36px;
+      margin-bottom: 20px;
+    }
+    .level-card {
+      padding: 16px 32px;
+      margin: 8px;
+      background: rgba(255,255,255,0.1);
+      border-radius: 12px;
+      cursor: pointer;
+      transition: all 0.2s;
+      pointer-events: all;
+    }
+    .level-card:hover {
+      background: rgba(255,255,255,0.2);
+      transform: scale(1.05);
+    }
+    .level-card h3 {
+      font-size: 24px;
+      margin-bottom: 4px;
+    }
+    .level-card p {
+      font-size: 14px;
+      color: #888;
+    }
+
+    /* Game over */
+    #game-over {
+      display: none;
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      background: rgba(0,0,0,0.9);
+      z-index: 30;
+      pointer-events: all;
+    }
+    #game-over h2 {
+      font-size: 36px;
+      margin-bottom: 10px;
+    }
+    #final-score {
+      font-size: 48px;
+      font-weight: bold;
+      color: #ffdd00;
+      margin-bottom: 20px;
+    }
+    #final-stats {
+      font-size: 16px;
+      color: #888;
+      margin-bottom: 30px;
+    }
+
+    /* Controls hint */
+    #controls-hint {
+      position: absolute;
+      bottom: 100px;
+      left: 50%;
+      transform: translateX(-50%);
+      font-size: 12px;
+      color: #666;
+      text-align: center;
+      text-shadow: 2px 2px 4px rgba(0,0,0,0.5);
+    }
+
+    /* Mobile controls */
+    @media (max-width: 768px) {
+      #hud {
+        font-size: 14px;
+      }
+      #score-display {
+        font-size: 18px;
+      }
+      #combo-display {
+        font-size: 14px;
+      }
+      #speed-display {
+        font-size: 14px;
+      }
+      #controls-hint {
+        display: none;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div id="game-container">
+    <canvas id="game-canvas"></canvas>
+
+    <!-- HUD -->
+    <div id="hud">
+      <div id="score-display">Score: 0</div>
+      <div id="combo-display">Combo: x1</div>
+      <div id="speed-display">Speed: 0 mph</div>
+      <div id="camera-indicator">👀 Forward</div>
+      <div id="kick-meter">
+        <div id="kick-fill"></div>
+      </div>
+      <div id="controls-hint">
+        ← → Steer | Space Kick | C Flip Camera
+      </div>
+    </div>
+
+    <!-- Menu -->
+    <div id="menu">
+      <h1>Sky Push Racing</h1>
+      <p>Kick off bars in the sky. Race down the hill.</p>
+      <button class="menu-btn primary" id="play-btn">Play</button>
+      <button class="menu-btn secondary" id="how-btn">How to Play</button>
+    </div>
+
+    <!-- Level Select -->
+    <div id="level-select">
+      <h2>Select Level</h2>
+      <div class="level-card" data-level="1">
+        <h3>🏔️ Snowy Slope</h3>
+        <p>Easy • 30 seconds • Snow terrain</p>
+      </div>
+      <div class="level-card" data-level="2">
+        <h3>🌲 Dirt Trail</h3>
+        <p>Medium • 90 seconds • Dirt terrain</p>
+      </div>
+      <div class="level-card" data-level="3">
+        <h3>❄️ Ice Canyon</h3>
+        <p>Hard • 180 seconds • Ice terrain</p>
+      </div>
+      <button class="menu-btn secondary" id="back-btn">Back</button>
+    </div>
+
+    <!-- Game Over -->
+    <div id="game-over">
+      <h2>Level Complete!</h2>
+      <div id="final-score">0</div>
+      <div id="final-stats">
+        Distance: 0m | Max Speed: 0 mph | Best Combo: x1
+      </div>
+      <button class="menu-btn primary" id="replay-btn">Play Again</button>
+      <button class="menu-btn secondary" id="menu-btn">Main Menu</button>
+    </div>
+  </div>
+
+  <script type="importmap">
+  {
+    "imports": {
+      "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js"
+    }
+  }
+  </script>
+
+  <script type="module">
+    import * as THREE from 'three';
+
+    // Game State
+    const state = {
+      playing: false,
+      cameraMode: 'forward', // 'forward' or 'up'
+      score: 0,
+      distance: 0,
+      speed: 0,
+      maxSpeed: 0,
+      combo: 0,
+      bestCombo: 0,
+      streak: 0,
+      kickCharging: false,
+      kickPower: 0,
+      level: 1,
+      playerX: 0,
+      playerY: 0,
+      playerZ: 0,
+      velocityX: 0,
+      velocityZ: 0,
+      friction: 0.95,
+      gravity: 0.01,
+      steerSpeed: 0.15,
+      maxSteer: 0.3,
+      bars: [],
+      obstacles: [],
+      particles: [],
+      trackLength: 0,
+      trackProgress: 0,
+      terrain: 'snow'
+    };
+
+    // DOM Elements
+    const canvas = document.getElementById('game-canvas');
+    const scoreDisplay = document.getElementById('score-display');
+    const comboDisplay = document.getElementById('combo-display');
+    const speedDisplay = document.getElementById('speed-display');
+    const cameraIndicator = document.getElementById('camera-indicator');
+    const kickMeter = document.getElementById('kick-meter');
+    const kickFill = document.getElementById('kick-fill');
+    const menu = document.getElementById('menu');
+    const levelSelect = document.getElementById('level-select');
+    const gameOver = document.getElementById('game-over');
+
+    // Three.js Setup
+    const scene = new THREE.Scene();
+    scene.fog = new THREE.Fog(0x1a1a2e, 20, 80);
+
+    const camera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 0.1, 200);
+    camera.position.set(0, 5, 10);
+
+    const renderer = new THREE.WebGLRenderer({
+      canvas,
+      antialias: true
+    });
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    renderer.shadowMap.enabled = true;
+
+    // Lighting
+    const ambientLight = new THREE.AmbientLight(0xffffff, 0.6);
+    scene.add(ambientLight);
+
+    const directionalLight = new THREE.DirectionalLight(0xffffff, 1.0);
+    directionalLight.position.set(10, 20, 10);
+    directionalLight.castShadow = true;
+    scene.add(directionalLight);
+
+    // Colors
+    const colors = {
+      sky: 0x1a1a2e,
+      ground: 0x2d2d44,
+      sled: 0x667eea,
+      character: 0xff6b9d,
+      bar: 0x00ff88,
+      barGlow: 0x00ff88,
+      rock: 0x888888,
+      tree: 0x2d5a27,
+      cliff: 0x4a4a4a,
+      particle: 0xffdd00
+    };
+
+    // Terrain colors
+    const terrainColors = {
+      snow: { ground: 0xe8e8e8, sky: 0x87CEEB, fog: 0xe8e8e8 },
+      dirt: { ground: 0x8B4513, sky: 0x87CEEB, fog: 0x87CEEB },
+      ice: { ground: 0xB0E0E6, sky: 0x4a4a6a, fog: 0x4a4a6a }
+    };
+
+    // Player (Sled + Character)
+    const playerGroup = new THREE.Group();
+
+    // Sled
+    const sledGeometry = new THREE.BoxGeometry(1.2, 0.2, 2.5);
+    const sledMaterial = new THREE.MeshStandardMaterial({
+      color: colors.sled,
+      roughness: 0.3,
+      metalness: 0.5
+    });
+    const sled = new THREE.Mesh(sledGeometry, sledMaterial);
+    sled.position.y = 0.3;
+    sled.castShadow = true;
+    playerGroup.add(sled);
+
+    // Character body (lying on back)
+    const bodyGeometry = new THREE.CapsuleGeometry(0.25, 1.0, 8, 16);
+    const bodyMaterial = new THREE.MeshStandardMaterial({
+      color: colors.character,
+      roughness: 0.5
+    });
+    const body = new THREE.Mesh(bodyGeometry, bodyMaterial);
+    body.position.set(0, 0.8, 0);
+    body.rotation.z = Math.PI / 2;
+    body.castShadow = true;
+    playerGroup.add(body);
+
+    // Character head
+    const headGeometry = new THREE.SphereGeometry(0.25, 16, 16);
+    const headMaterial = new THREE.MeshStandardMaterial({
+      color: 0xffb6c1,
+      roughness: 0.3
+    });
+    const head = new THREE.Mesh(headGeometry, headMaterial);
+    head.position.set(0, 0.8, -0.6);
+    head.castShadow = true;
+    playerGroup.add(head);
+
+    // Character legs
+    const legGeometry = new THREE.CapsuleGeometry(0.12, 0.8, 8, 16);
+    const legMaterial = new THREE.MeshStandardMaterial({
+      color: 0x333333
+    });
+
+    const leftLeg = new THREE.Mesh(legGeometry, legMaterial);
+    leftLeg.position.set(-0.2, 0.6, 0.8);
+    leftLeg.rotation.z = Math.PI / 2;
+    playerGroup.add(leftLeg);
+
+    const rightLeg = new THREE.Mesh(legGeometry, legMaterial);
+    rightLeg.position.set(0.2, 0.6, 0.8);
+    rightLeg.rotation.z = Math.PI / 2;
+    playerGroup.add(rightLeg);
+
+    scene.add(playerGroup);
+
+    // Track
+    let track = null;
+    let trackWidth = 12;
+
+    function createTrack() {
+      if (track) scene.remove(track);
+
+      const terrain = terrainColors[state.terrain];
+      scene.background = new THREE.Color(terrain.sky);
+      scene.fog.color.set(terrain.fog);
+
+      const trackGeometry = new THREE.PlaneGeometry(trackWidth, 500);
+      const trackMaterial = new THREE.MeshStandardMaterial({
+        color: terrain.ground,
+        roughness: 0.8,
+        metalness: 0.1
+      });
+      track = new THREE.Mesh(trackGeometry, trackMaterial);
+      track.rotation.x = -Math.PI / 2;
+      track.position.set(0, 0, -200);
+      track.receiveShadow = true;
+      scene.add(track);
+    }
+
+    // Sky Bars
+    function createBar(x, y, z) {
+      const barGeometry = new THREE.BoxGeometry(3, 0.3, 0.3);
+      const barMaterial = new THREE.MeshStandardMaterial({
+        color: colors.bar,
+        emissive: colors.barGlow,
+        emissiveIntensity: 0.5,
+        roughness: 0.2,
+        metalness: 0.8
+      });
+      const bar = new THREE.Mesh(barGeometry, barMaterial);
+      bar.position.set(x, y, z);
+      bar.castShadow = true;
+
+      // Glow effect
+      const glowGeometry = new THREE.BoxGeometry(3.2, 0.5, 0.5);
+      const glowMaterial = new THREE.MeshBasicMaterial({
+        color: colors.barGlow,
+        transparent: true,
+        opacity: 0.3
+      });
+      const glow = new THREE.Mesh(glowGeometry, glowMaterial);
+      bar.add(glow);
+
+      scene.add(bar);
+      state.bars.push(bar);
+      return bar;
+    }
+
+    function generateBars() {
+      // Clear existing bars
+      state.bars.forEach(bar => scene.remove(bar));
+      state.bars = [];
+
+      const barCount = state.level === 1 ? 15 : state.level === 2 ? 30 : 50;
+      const spacing = 20;
+
+      for (let i = 0; i < barCount; i++) {
+        const x = (Math.random() - 0.5) * (trackWidth - 4);
+        const y = 4 + Math.random() * 3;
+        const z = -i * spacing;
+        createBar(x, y, z);
+      }
+    }
+
+    // Obstacles
+    function createObstacle(type, x, z) {
+      let obstacle;
+
+      if (type === 'rock') {
+        const geometry = new THREE.DodecahedronGeometry(0.8, 0);
+        const material = new THREE.MeshStandardMaterial({
+          color: colors.rock,
+          roughness: 0.9
+        });
+        obstacle = new THREE.Mesh(geometry, material);
+        obstacle.position.set(x, 0.4, z);
+      } else if (type === 'tree') {
+        const group = new THREE.Group();
+
+        // Trunk
+        const trunkGeometry = new THREE.CylinderGeometry(0.2, 0.3, 2, 8);
+        const trunkMaterial = new THREE.MeshStandardMaterial({
+          color: 0x8B4513,
+          roughness: 0.9
+        });
+        const trunk = new THREE.Mesh(trunkGeometry, trunkMaterial);
+        trunk.position.y = 1;
+        trunk.castShadow = true;
+        group.add(trunk);
+
+        // Leaves
+        const leavesGeometry = new THREE.ConeGeometry(1.2, 3, 8);
+        const leavesMaterial = new THREE.MeshStandardMaterial({
+          color: colors.tree,
+          roughness: 0.8
+        });
+        const leaves = new THREE.Mesh(leavesGeometry, leavesMaterial);
+        leaves.position.y = 3;
+        leaves.castShadow = true;
+        group.add(leaves);
+
+        obstacle = group;
+        obstacle.position.set(x, 0, z);
+      } else if (type === 'cliff') {
+        const geometry = new THREE.BoxGeometry(2, 4, 2);
+        const material = new THREE.MeshStandardMaterial({
+          color: colors.cliff,
+          roughness: 0.9
+        });
+        obstacle = new THREE.Mesh(geometry, material);
+        obstacle.position.set(x, 2, z);
+      }
+
+      if (obstacle) {
+        obstacle.castShadow = true;
+        scene.add(obstacle);
+        state.obstacles.push(obstacle);
+      }
+    }
+
+    function generateObstacles() {
+      state.obstacles.forEach(obs => scene.remove(obs));
+      state.obstacles = [];
+
+      const obsCount = state.level === 1 ? 10 : state.level === 2 ? 25 : 40;
+
+      for (let i = 0; i < obsCount; i++) {
+        const types = ['rock', 'tree', 'cliff'];
+        const type = types[Math.floor(Math.random() * types.length)];
+        const x = (Math.random() - 0.5) * (trackWidth - 2);
+        const z = -Math.random() * (state.level === 1 ? 300 : state.level === 2 ? 600 : 1000);
+        createObstacle(type, x, z);
+      }
+    }
+
+    // Particles
+    function createParticles(x, y, z, count = 10) {
+      for (let i = 0; i < count; i++) {
+        const geometry = new THREE.SphereGeometry(0.1, 8, 8);
+        const material = new THREE.MeshBasicMaterial({
+          color: colors.particle,
+          transparent: true,
+          opacity: 1
+        });
+        const particle = new THREE.Mesh(geometry, material);
+        particle.position.set(x, y, z);
+
+        const velocity = new THREE.Vector3(
+          (Math.random() - 0.5) * 0.3,
+          Math.random() * 0.3,
+          (Math.random() - 0.5) * 0.3
+        );
+
+        scene.add(particle);
+        state.particles.push({ mesh: particle, velocity, life: 1.0 });
+      }
+    }
+
+    // Input
+    const keys = {};
+    window.addEventListener('keydown', (e) => {
+      keys[e.code] = true;
+
+      if (e.code === 'KeyC' && state.playing) {
+        state.cameraMode = state.cameraMode === 'forward' ? 'up' : 'forward';
+        updateCamera();
+      }
+
+      if (e.code === 'Space' && state.playing && !state.kickCharging) {
+        state.kickCharging = true;
+        state.kickPower = 0;
+        kickMeter.classList.add('active');
+      }
+    });
+
+    window.addEventListener('keyup', (e) => {
+      keys[e.code] = false;
+
+      if (e.code === 'Space' && state.kickCharging) {
+        state.kickCharging = false;
+        kickMeter.classList.remove('active');
+        attemptKick();
+      }
+    });
+
+    // Mobile touch controls
+    let touchStartX = 0;
+    let touchStartY = 0;
+
+    canvas.addEventListener('touchstart', (e) => {
+      e.preventDefault();
+      touchStartX = e.touches[0].clientX;
+      touchStartY = e.touches[0].clientY;
+
+      if (e.touches.length === 1) {
+        state.kickCharging = true;
+        state.kickPower = 0;
+        kickMeter.classList.add('active');
+      }
+    }, { passive: false });
+
+    canvas.addEventListener('touchmove', (e) => {
+      e.preventDefault();
+      const deltaX = e.touches[0].clientX - touchStartX;
+      state.velocityX = deltaX * 0.005;
+    }, { passive: false });
+
+    canvas.addEventListener('touchend', (e) => {
+      e.preventDefault();
+      if (state.kickCharging) {
+        state.kickCharging = false;
+        kickMeter.classList.remove('active');
+        attemptKick();
+      }
+      state.velocityX = 0;
+    }, { passive: false });
+
+    // Double tap for camera flip
+    let lastTap = 0;
+    canvas.addEventListener('touchstart', (e) => {
+      const now = Date.now();
+      if (now - lastTap < 300) {
+        state.cameraMode = state.cameraMode === 'forward' ? 'up' : 'forward';
+        updateCamera();
+      }
+      lastTap = now;
+    });
+
+    // Kick Logic
+    function attemptKick() {
+      const power = state.kickPower;
+
+      // Find nearest bar
+      let nearestBar = null;
+      let nearestDist = Infinity;
+
+      state.bars.forEach(bar => {
+        const dx = bar.position.x - playerGroup.position.x;
+        const dy = bar.position.y - playerGroup.position.y;
+        const dz = bar.position.z - playerGroup.position.z;
+        const dist = Math.sqrt(dx * dx + dy * dy + dz * dz);
+
+        if (dist < nearestDist && dist < 8) {
+          nearestDist = dist;
+          nearestBar = bar;
+        }
+      });
+
+      if (nearestBar && power > 0.2) {
+        // Successful kick
+        const kickStrength = power * 0.5;
+        state.velocityZ -= kickStrength;
+        state.speed += kickStrength * 2;
+        state.score += Math.floor(power * 100);
+
+        // Combo
+        state.combo++;
+        state.streak++;
+        if (state.combo > state.bestCombo) {
+          state.bestCombo = state.combo;
+        }
+
+        // Perfect timing bonus
+        if (power > 0.8) {
+          state.score += 50;
+          state.streak++;
+        }
+
+        // Update combo display
+        comboDisplay.textContent = `Combo: x${state.combo}`;
+        comboDisplay.classList.add('active');
+
+        // Particles
+        createParticles(
+          nearestBar.position.x,
+          nearestBar.position.y,
+          nearestBar.position.z,
+          15
+        );
+
+        // Flash bar
+        nearestBar.material.emissiveIntensity = 1.0;
+        setTimeout(() => {
+          if (nearestBar.material) {
+            nearestBar.material.emissiveIntensity = 0.5;
+          }
+        }, 200);
+      } else {
+        // Missed kick
+        state.combo = 0;
+        state.streak = 0;
+        comboDisplay.classList.remove('active');
+      }
+    }
+
+    // Camera
+    function updateCamera() {
+      if (state.cameraMode === 'forward') {
+        cameraIndicator.textContent = '👀 Forward';
+        camera.position.set(0, 5, 10);
+        camera.lookAt(0, 1, -10);
+      } else {
+        cameraIndicator.textContent = '👆 Up';
+        camera.position.set(0, 1, 0);
+        camera.lookAt(0, 10, -10);
+      }
+    }
+
+    // Level Config
+    const levelConfig = {
+      1: {
+        name: 'Snowy Slope',
+        terrain: 'snow',
+        duration: 30,
+        trackLength: 300,
+        trackWidth: 12,
+        obstacleDensity: 0.03,
+        friction: 0.95,
+        maxSpeed: 2.0
+      },
+      2: {
+        name: 'Dirt Trail',
+        terrain: 'dirt',
+        duration: 90,
+        trackLength: 600,
+        trackWidth: 10,
+        obstacleDensity: 0.05,
+        friction: 0.93,
+        maxSpeed: 2.5
+      },
+      3: {
+        name: 'Ice Canyon',
+        terrain: 'ice',
+        duration: 180,
+        trackLength: 1000,
+        trackWidth: 8,
+        obstacleDensity: 0.08,
+        friction: 0.98,
+        maxSpeed: 3.0
+      }
+    };
+
+    // Start Game
+    function startGame(level) {
+      state.level = level;
+      const config = levelConfig[level];
+
+      state.terrain = config.terrain;
+      state.trackLength = config.trackLength;
+      trackWidth = config.trackWidth;
+      state.friction = config.friction;
+      state.maxSpeed = config.maxSpeed;
+      state.playing = true;
+      state.score = 0;
+      state.distance = 0;
+      state.speed = 0;
+      state.maxSpeed = config.maxSpeed;
+      state.combo = 0;
+      state.bestCombo = 0;
+      state.streak = 0;
+      state.playerX = 0;
+      state.playerY = 0;
+      state.playerZ = 0;
+      state.velocityX = 0;
+      state.velocityZ = 0;
+      state.trackProgress = 0;
+
+      // Reset player position
+      playerGroup.position.set(0, 0.5, 0);
+      playerGroup.rotation.set(0, 0, 0);
+
+      // Create track and generate content
+      createTrack();
+      generateBars();
+      generateObstacles();
+
+      // Hide menus
+      menu.style.display = 'none';
+      levelSelect.style.display = 'none';
+      gameOver.style.display = 'none';
+
+      // Update camera
+      updateCamera();
+    }
+
+    // End Game
+    function endGame() {
+      state.playing = false;
+
+      document.getElementById('final-score').textContent = state.score;
+      document.getElementById('final-stats').textContent =
+        `Distance: ${Math.floor(state.distance)}m | Max Speed: ${Math.floor(state.maxSpeed * 20)} mph | Best Combo: x${state.bestCombo}`;
+
+      gameOver.style.display = 'flex';
+    }
+
+    // UI Event Listeners
+    document.getElementById('play-btn').addEventListener('click', () => {
+      menu.style.display = 'none';
+      levelSelect.style.display = 'flex';
+    });
+
+    document.getElementById('back-btn').addEventListener('click', () => {
+      levelSelect.style.display = 'none';
+      menu.style.display = 'flex';
+    });
+
+    document.querySelectorAll('.level-card').forEach(card => {
+      card.addEventListener('click', () => {
+        const level = parseInt(card.dataset.level);
+        startGame(level);
+      });
+    });
+
+    document.getElementById('replay-btn').addEventListener('click', () => {
+      startGame(state.level);
+    });
+
+    document.getElementById('menu-btn').addEventListener('click', () => {
+      gameOver.style.display = 'none';
+      menu.style.display = 'flex';
+    });
+
+    document.getElementById('how-btn').addEventListener('click', () => {
+      alert(
+        'How to Play:\n\n' +
+        '← → Arrow Keys: Steer left/right\n' +
+        'Space: Hold to charge kick, release to push off bars\n' +
+        'C: Flip camera (forward/up)\n\n' +
+        'Tips:\n' +
+        '- Look up (C) to find bars\n' +
+        '- Time your kicks for max power\n' +
+        '- Chain kicks for combo multiplier\n' +
+        '- Avoid obstacles or slow down!\n' +
+        '- Reach the finish line to win!'
+      );
+    });
+
+    // Game Loop
+    const clock = new THREE.Clock();
+    let gameTime = 0;
+
+    function animate() {
+      requestAnimationFrame(animate);
+
+      const delta = clock.getDelta();
+      gameTime += delta;
+
+      if (state.playing) {
+        // Steering
+        if (keys['ArrowLeft']) {
+          state.velocityX -= state.steerSpeed * delta * 60;
+        }
+        if (keys['ArrowRight']) {
+          state.velocityX += state.steerSpeed * delta * 60;
+        }
+
+        // Clamp velocity
+        state.velocityX = Math.max(-state.maxSteer, Math.min(state.maxSteer, state.velocityX));
+
+        // Apply friction
+        state.velocityX *= state.friction;
+        state.velocityZ *= state.friction;
+
+        // Update position
+        playerGroup.position.x += state.velocityX;
+        playerGroup.position.z -= state.velocityZ;
+
+        // Clamp to track
+        playerGroup.position.x = Math.max(-trackWidth / 2, Math.min(trackWidth / 2, playerGroup.position.x));
+
+        // Gravity (slow descent)
+        playerGroup.position.y = Math.max(0.5, playerGroup.position.y - state.gravity);
+
+        // Speed calculation
+        state.speed = Math.abs(state.velocityZ);
+        if (state.speed > state.maxSpeed) {
+          state.speed = state.maxSpeed;
+        }
+
+        // Distance
+        state.distance += Math.abs(state.velocityZ);
+
+        // Score
+        state.score += Math.floor(state.speed * 10);
+
+        // Kick charging
+        if (state.kickCharging) {
+          state.kickPower = Math.min(1.0, state.kickPower + delta * 2);
+          kickFill.style.width = `${state.kickPower * 100}%`;
+        }
+
+        // Move bars toward player (scrolling effect)
+        state.bars.forEach(bar => {
+          bar.position.z += state.velocityZ * delta * 10;
+
+          // Reset bar position if passed
+          if (bar.position.z > 20) {
+            bar.position.z = -state.trackLength + Math.random() * 50;
+            bar.position.x = (Math.random() - 0.5) * (trackWidth - 4);
+            bar.position.y = 4 + Math.random() * 3;
+          }
+        });
+
+        // Move obstacles toward player
+        state.obstacles.forEach(obs => {
+          obs.position.z += state.velocityZ * delta * 10;
+
+          // Reset obstacle if passed
+          if (obs.position.z > 20) {
+            obs.position.z = -state.trackLength + Math.random() * 50;
+            obs.position.x = (Math.random() - 0.5) * (trackWidth - 2);
+          }
+        });
+
+        // Collision detection
+        state.obstacles.forEach(obs => {
+          const dx = obs.position.x - playerGroup.position.x;
+          const dz = obs.position.z - playerGroup.position.z;
+          const dist = Math.sqrt(dx * dx + dz * dz);
+
+          if (dist < 1.5) {
+            // Hit obstacle
+            state.velocityZ *= 0.5;
+            state.combo = 0;
+            state.streak = 0;
+            comboDisplay.classList.remove('active');
+
+            // Particles
+            createParticles(
+              playerGroup.position.x,
+              playerGroup.position.y,
+              playerGroup.position.z,
+              5
+            );
+          }
+        });
+
+        // Update particles
+        state.particles = state.particles.filter(p => {
+          p.mesh.position.add(p.velocity);
+          p.velocity.y -= 0.01; // Gravity
+          p.life -= delta * 2;
+          p.mesh.material.opacity = p.life;
+
+          if (p.life <= 0) {
+            scene.remove(p.mesh);
+            return false;
+          }
+          return true;
+        });
+
+        // Camera follow
+        if (state.cameraMode === 'forward') {
+          camera.position.x = playerGroup.position.x * 0.5;
+          camera.position.y = 5;
+          camera.position.z = playerGroup.position.z + 10;
+          camera.lookAt(playerGroup.position.x, 1, playerGroup.position.z - 10);
+        } else {
+          camera.position.x = playerGroup.position.x;
+          camera.position.y = 1;
+          camera.position.z = playerGroup.position.z;
+          camera.lookAt(playerGroup.position.x, 10, playerGroup.position.z - 10);
+        }
+
+        // Update HUD
+        scoreDisplay.textContent = `Score: ${state.score}`;
+        speedDisplay.textContent = `Speed: ${Math.floor(state.speed * 20)} mph`;
+
+        // Check level complete
+        const config = levelConfig[state.level];
+        if (gameTime > config.duration || state.trackProgress >= state.trackLength) {
+          endGame();
+        }
+      }
+
+      // Render
+      renderer.render(scene, camera);
+    }
+
+    // Handle Resize
+    window.addEventListener('resize', () => {
+      camera.aspect = window.innerWidth / window.innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(window.innerWidth, window.innerHeight);
+    });
+
+    // Start
+    animate();
+  </script>
+</body>
+</html>

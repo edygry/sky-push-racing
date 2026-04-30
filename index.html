@@ -274,7 +274,7 @@
         <div id="kick-fill"></div>
       </div>
       <div id="controls-hint">
-        WASD Steer | Space Kick | C Flip Camera
+        ← → Steer | Space Kick | C Flip Camera
       </div>
     </div>
 
@@ -535,7 +535,7 @@
       for (let i = 0; i < barCount; i++) {
         const x = (Math.random() - 0.5) * (trackWidth - 4);
         const y = 4 + Math.random() * 3;
-        const z = -20 - i * spacing; // Start 20 units ahead of player
+        const z = -i * spacing;
         createBar(x, y, z);
       }
     }
@@ -606,7 +606,7 @@
         const types = ['rock', 'tree', 'cliff'];
         const type = types[Math.floor(Math.random() * types.length)];
         const x = (Math.random() - 0.5) * (trackWidth - 2);
-        const z = -20 - Math.random() * (state.level === 1 ? 280 : state.level === 2 ? 580 : 980); // Start ahead
+        const z = -Math.random() * (state.level === 1 ? 300 : state.level === 2 ? 600 : 1000);
         createObstacle(type, x, z);
       }
     }
@@ -634,7 +634,7 @@
       }
     }
 
-    // Input - WASD controls
+    // Input
     const keys = {};
     window.addEventListener('keydown', (e) => {
       keys[e.code] = true;
@@ -708,14 +708,11 @@
     function attemptKick() {
       const power = state.kickPower;
 
-      // Find nearest bar AHEAD of player (negative Z = forward/downhill)
+      // Find nearest bar
       let nearestBar = null;
       let nearestDist = Infinity;
 
       state.bars.forEach(bar => {
-        // Only consider bars in front of player (negative Z relative to player)
-        if (bar.position.z > playerGroup.position.z) return;
-        
         const dx = bar.position.x - playerGroup.position.x;
         const dy = bar.position.y - playerGroup.position.y;
         const dz = bar.position.z - playerGroup.position.z;
@@ -728,9 +725,9 @@
       });
 
       if (nearestBar && power > 0.2) {
-        // Successful kick - push FORWARD (negative Z = down the hill)
+        // Successful kick
         const kickStrength = power * 0.5;
-        state.velocityZ -= kickStrength; // Negative = forward
+        state.velocityZ -= kickStrength;
         state.speed += kickStrength * 2;
         state.score += Math.floor(power * 100);
 
@@ -778,12 +775,12 @@
     function updateCamera() {
       if (state.cameraMode === 'forward') {
         cameraIndicator.textContent = '👀 Forward';
-        camera.position.set(playerGroup.position.x, 5, playerGroup.position.z + 10);
-        camera.lookAt(playerGroup.position.x, 1, playerGroup.position.z - 10);
+        camera.position.set(0, 5, 10);
+        camera.lookAt(0, 1, -10);
       } else {
         cameraIndicator.textContent = '👆 Up';
-        camera.position.set(playerGroup.position.x, 2, playerGroup.position.z);
-        camera.lookAt(playerGroup.position.x, 15, playerGroup.position.z - 5);
+        camera.position.set(0, 1, 0);
+        camera.lookAt(0, 10, -10);
       }
     }
 
@@ -843,7 +840,7 @@
       state.playerY = 0;
       state.playerZ = 0;
       state.velocityX = 0;
-      state.velocityZ = 0;
+      state.velocityZ = -0.1; // Initial forward speed (negative Z = forward)
       state.trackProgress = 0;
 
       // Reset player position
@@ -905,11 +902,11 @@
     document.getElementById('how-btn').addEventListener('click', () => {
       alert(
         'How to Play:\n\n' +
-        'WASD Keys: W=Forward S=Backward A=Left D=Right\n' +
+        '← → Arrow Keys: Steer left/right\n' +
         'Space: Hold to charge kick, release to push off bars\n' +
         'C: Flip camera (forward/up)\n\n' +
         'Tips:\n' +
-        '- Look up (C) to find bars in the sky\n' +
+        '- Look up (C) to find bars\n' +
         '- Time your kicks for max power\n' +
         '- Chain kicks for combo multiplier\n' +
         '- Avoid obstacles or slow down!\n' +
@@ -928,18 +925,12 @@
       gameTime += delta;
 
       if (state.playing) {
-        // Steering - WASD
-        if (keys['KeyA']) {
+        // Steering
+        if (keys['ArrowLeft']) {
           state.velocityX -= state.steerSpeed * delta * 60;
         }
-        if (keys['KeyD']) {
+        if (keys['ArrowRight']) {
           state.velocityX += state.steerSpeed * delta * 60;
-        }
-        if (keys['KeyW']) {
-          state.velocityZ -= state.steerSpeed * 0.5 * delta * 60;
-        }
-        if (keys['KeyS']) {
-          state.velocityZ += state.steerSpeed * 0.3 * delta * 60;
         }
 
         // Clamp velocity
@@ -951,7 +942,7 @@
 
         // Update position
         playerGroup.position.x += state.velocityX;
-        playerGroup.position.z += state.velocityZ; // Forward is negative Z
+        playerGroup.position.z -= state.velocityZ;
 
         // Clamp to track
         playerGroup.position.x = Math.max(-trackWidth / 2, Math.min(trackWidth / 2, playerGroup.position.x));
@@ -981,9 +972,9 @@
         state.bars.forEach(bar => {
           bar.position.z += state.velocityZ * delta * 10;
 
-          // Reset bar position if passed (moved behind player)
-          if (bar.position.z > playerGroup.position.z + 20) {
-            bar.position.z = playerGroup.position.z - state.trackLength + Math.random() * 50;
+          // Reset bar position if passed
+          if (bar.position.z > 20) {
+            bar.position.z = -state.trackLength + Math.random() * 50;
             bar.position.x = (Math.random() - 0.5) * (trackWidth - 4);
             bar.position.y = 4 + Math.random() * 3;
           }
@@ -994,8 +985,8 @@
           obs.position.z += state.velocityZ * delta * 10;
 
           // Reset obstacle if passed
-          if (obs.position.z > playerGroup.position.z + 20) {
-            obs.position.z = playerGroup.position.z - state.trackLength + Math.random() * 50;
+          if (obs.position.z > 20) {
+            obs.position.z = -state.trackLength + Math.random() * 50;
             obs.position.x = (Math.random() - 0.5) * (trackWidth - 2);
           }
         });
@@ -1045,9 +1036,9 @@
           camera.lookAt(playerGroup.position.x, 1, playerGroup.position.z - 10);
         } else {
           camera.position.x = playerGroup.position.x;
-          camera.position.y = 2;
+          camera.position.y = 1;
           camera.position.z = playerGroup.position.z;
-          camera.lookAt(playerGroup.position.x, 15, playerGroup.position.z - 5);
+          camera.lookAt(playerGroup.position.x, 10, playerGroup.position.z - 10);
         }
 
         // Update HUD

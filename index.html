@@ -21,6 +21,7 @@
       display: block;
       width: 100%;
       height: 100%;
+      outline: none;
     }
 
     /* HUD */
@@ -103,6 +104,52 @@
       width: 0%;
       background: linear-gradient(90deg, #00ff00, #ffff00, #ff0000);
       transition: width 0.1s;
+    }
+
+    /* Controls hint */
+    #controls-hint {
+      position: absolute;
+      bottom: 100px;
+      left: 50%;
+      transform: translateX(-50%);
+      font-size: 12px;
+      color: #666;
+      text-align: center;
+      text-shadow: 2px 2px 4px rgba(0,0,0,0.5);
+    }
+
+    /* Click to start overlay */
+    #click-to-start {
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      background: rgba(0,0,0,0.8);
+      z-index: 50;
+      pointer-events: all;
+      cursor: pointer;
+    }
+    #click-to-start h1 {
+      font-size: 48px;
+      margin-bottom: 20px;
+      background: linear-gradient(90deg, #ff6b9d, #c44dff, #667eea);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+    }
+    #click-to-start p {
+      font-size: 24px;
+      color: #888;
+      animation: pulse 2s infinite;
+    }
+    @keyframes pulse {
+      0%, 100% { opacity: 0.5; }
+      50% { opacity: 1; }
     }
 
     /* Menu */
@@ -228,18 +275,6 @@
       margin-bottom: 30px;
     }
 
-    /* Controls hint */
-    #controls-hint {
-      position: absolute;
-      bottom: 100px;
-      left: 50%;
-      transform: translateX(-50%);
-      font-size: 12px;
-      color: #666;
-      text-align: center;
-      text-shadow: 2px 2px 4px rgba(0,0,0,0.5);
-    }
-
     /* Mobile controls */
     @media (max-width: 768px) {
       #hud {
@@ -262,7 +297,13 @@
 </head>
 <body>
   <div id="game-container">
-    <canvas id="game-canvas"></canvas>
+    <canvas id="game-canvas" tabindex="0"></canvas>
+
+    <!-- Click to Start Overlay -->
+    <div id="click-to-start">
+      <h1>Sky Push Racing</h1>
+      <p>Click anywhere to start</p>
+    </div>
 
     <!-- HUD -->
     <div id="hud">
@@ -274,7 +315,7 @@
         <div id="kick-fill"></div>
       </div>
       <div id="controls-hint">
-        ← → Steer | Space Kick | C Flip Camera
+        WASD Steer | Space Kick | C Flip Camera
       </div>
     </div>
 
@@ -346,10 +387,10 @@
       playerZ: 0,
       velocityX: 0,
       velocityZ: 0,
-      friction: 0.95,
+      friction: 0.98,
       gravity: 0.01,
-      steerSpeed: 0.15,
-      maxSteer: 0.3,
+      steerSpeed: 0.2,
+      maxSteer: 0.5,
       bars: [],
       obstacles: [],
       particles: [],
@@ -369,6 +410,7 @@
     const menu = document.getElementById('menu');
     const levelSelect = document.getElementById('level-select');
     const gameOver = document.getElementById('game-over');
+    const clickToStart = document.getElementById('click-to-start');
 
     // Three.js Setup
     const scene = new THREE.Scene();
@@ -530,12 +572,12 @@
       state.bars = [];
 
       const barCount = state.level === 1 ? 15 : state.level === 2 ? 30 : 50;
-      const spacing = 20;
+      const spacing = 30; // Increased from 20 to 30
 
       for (let i = 0; i < barCount; i++) {
         const x = (Math.random() - 0.5) * (trackWidth - 4);
         const y = 4 + Math.random() * 3;
-        const z = -i * spacing;
+        const z = -30 - i * spacing; // Start 30 units ahead
         createBar(x, y, z);
       }
     }
@@ -606,7 +648,7 @@
         const types = ['rock', 'tree', 'cliff'];
         const type = types[Math.floor(Math.random() * types.length)];
         const x = (Math.random() - 0.5) * (trackWidth - 2);
-        const z = -Math.random() * (state.level === 1 ? 300 : state.level === 2 ? 600 : 1000);
+        const z = -30 - Math.random() * (state.level === 1 ? 270 : state.level === 2 ? 570 : 970); // Start ahead
         createObstacle(type, x, z);
       }
     }
@@ -634,12 +676,21 @@
       }
     }
 
-    // Input
+    // Input - WASD controls
     const keys = {};
+    
+    // Focus canvas on click
+    canvas.addEventListener('click', () => {
+      canvas.focus();
+      console.log('Canvas focused');
+    });
+
     window.addEventListener('keydown', (e) => {
       keys[e.code] = true;
+      keys[e.key.toLowerCase()] = true;
+      console.log('Key down:', e.code, e.key);
 
-      if (e.code === 'KeyC' && state.playing) {
+      if ((e.code === 'KeyC' || e.key === 'c') && state.playing) {
         state.cameraMode = state.cameraMode === 'forward' ? 'up' : 'forward';
         updateCamera();
       }
@@ -648,16 +699,20 @@
         state.kickCharging = true;
         state.kickPower = 0;
         kickMeter.classList.add('active');
+        e.preventDefault();
       }
     });
 
     window.addEventListener('keyup', (e) => {
       keys[e.code] = false;
+      keys[e.key.toLowerCase()] = false;
+      console.log('Key up:', e.code, e.key);
 
       if (e.code === 'Space' && state.kickCharging) {
         state.kickCharging = false;
         kickMeter.classList.remove('active');
         attemptKick();
+        e.preventDefault();
       }
     });
 
@@ -708,27 +763,30 @@
     function attemptKick() {
       const power = state.kickPower;
 
-      // Find nearest bar
+      // Find nearest bar AHEAD of player (negative Z = forward/downhill)
       let nearestBar = null;
       let nearestDist = Infinity;
 
       state.bars.forEach(bar => {
+        // Only consider bars in front of player (negative Z relative to player)
+        if (bar.position.z > playerGroup.position.z) return;
+        
         const dx = bar.position.x - playerGroup.position.x;
         const dy = bar.position.y - playerGroup.position.y;
         const dz = bar.position.z - playerGroup.position.z;
         const dist = Math.sqrt(dx * dx + dy * dy + dz * dz);
 
-        if (dist < nearestDist && dist < 8) {
+        if (dist < nearestDist && dist < 10) { // Increased range from 8 to 10
           nearestDist = dist;
           nearestBar = bar;
         }
       });
 
-      if (nearestBar && power > 0.2) {
-        // Successful kick
-        const kickStrength = power * 0.5;
-        state.velocityZ -= kickStrength;
-        state.speed += kickStrength * 2;
+      if (nearestBar && power > 0.15) { // Reduced threshold from 0.2 to 0.15
+        // Successful kick - push FORWARD (negative Z = down the hill)
+        const kickStrength = power * 0.8; // Increased from 0.5 to 0.8
+        state.velocityZ -= kickStrength; // Negative = forward
+        state.speed += kickStrength * 3; // Increased from 2 to 3
         state.score += Math.floor(power * 100);
 
         // Combo
@@ -775,12 +833,12 @@
     function updateCamera() {
       if (state.cameraMode === 'forward') {
         cameraIndicator.textContent = '👀 Forward';
-        camera.position.set(0, 5, 10);
-        camera.lookAt(0, 1, -10);
+        camera.position.set(playerGroup.position.x, 5, playerGroup.position.z + 10);
+        camera.lookAt(playerGroup.position.x, 1, playerGroup.position.z - 10);
       } else {
         cameraIndicator.textContent = '👆 Up';
-        camera.position.set(0, 1, 0);
-        camera.lookAt(0, 10, -10);
+        camera.position.set(playerGroup.position.x, 2, playerGroup.position.z);
+        camera.lookAt(playerGroup.position.x, 15, playerGroup.position.z - 5);
       }
     }
 
@@ -793,7 +851,7 @@
         trackLength: 300,
         trackWidth: 12,
         obstacleDensity: 0.03,
-        friction: 0.95,
+        friction: 0.98, // Increased from 0.95 to 0.98 (less friction)
         maxSpeed: 2.0
       },
       2: {
@@ -803,7 +861,7 @@
         trackLength: 600,
         trackWidth: 10,
         obstacleDensity: 0.05,
-        friction: 0.93,
+        friction: 0.96,
         maxSpeed: 2.5
       },
       3: {
@@ -813,7 +871,7 @@
         trackLength: 1000,
         trackWidth: 8,
         obstacleDensity: 0.08,
-        friction: 0.98,
+        friction: 0.99,
         maxSpeed: 3.0
       }
     };
@@ -840,7 +898,7 @@
       state.playerY = 0;
       state.playerZ = 0;
       state.velocityX = 0;
-      state.velocityZ = -0.1; // Initial forward speed (negative Z = forward)
+      state.velocityZ = 0; // No initial speed, W moves forward
       state.trackProgress = 0;
 
       // Reset player position
@@ -856,9 +914,13 @@
       menu.style.display = 'none';
       levelSelect.style.display = 'none';
       gameOver.style.display = 'none';
+      clickToStart.style.display = 'none';
 
       // Update camera
       updateCamera();
+      
+      // Focus canvas
+      canvas.focus();
     }
 
     // End Game
@@ -902,16 +964,23 @@
     document.getElementById('how-btn').addEventListener('click', () => {
       alert(
         'How to Play:\n\n' +
-        '← → Arrow Keys: Steer left/right\n' +
+        'WASD Keys: W=Forward S=Backward A=Left D=Right\n' +
         'Space: Hold to charge kick, release to push off bars\n' +
         'C: Flip camera (forward/up)\n\n' +
         'Tips:\n' +
-        '- Look up (C) to find bars\n' +
+        '- Look up (C) to find bars in the sky\n' +
         '- Time your kicks for max power\n' +
         '- Chain kicks for combo multiplier\n' +
         '- Avoid obstacles or slow down!\n' +
         '- Reach the finish line to win!'
       );
+    });
+
+    // Click to start
+    clickToStart.addEventListener('click', () => {
+      menu.style.display = 'flex';
+      clickToStart.style.display = 'none';
+      canvas.focus();
     });
 
     // Game Loop
@@ -925,12 +994,18 @@
       gameTime += delta;
 
       if (state.playing) {
-        // Steering
-        if (keys['ArrowLeft']) {
+        // Steering - WASD
+        if (keys['KeyA'] || keys['a']) {
           state.velocityX -= state.steerSpeed * delta * 60;
         }
-        if (keys['ArrowRight']) {
+        if (keys['KeyD'] || keys['d']) {
           state.velocityX += state.steerSpeed * delta * 60;
+        }
+        if (keys['KeyW'] || keys['w']) {
+          state.velocityZ -= state.steerSpeed * 0.5 * delta * 60;
+        }
+        if (keys['KeyS'] || keys['s']) {
+          state.velocityZ += state.steerSpeed * 0.3 * delta * 60;
         }
 
         // Clamp velocity
@@ -942,7 +1017,7 @@
 
         // Update position
         playerGroup.position.x += state.velocityX;
-        playerGroup.position.z -= state.velocityZ;
+        playerGroup.position.z += state.velocityZ; // Forward is negative Z
 
         // Clamp to track
         playerGroup.position.x = Math.max(-trackWidth / 2, Math.min(trackWidth / 2, playerGroup.position.x));
@@ -972,9 +1047,9 @@
         state.bars.forEach(bar => {
           bar.position.z += state.velocityZ * delta * 10;
 
-          // Reset bar position if passed
-          if (bar.position.z > 20) {
-            bar.position.z = -state.trackLength + Math.random() * 50;
+          // Reset bar position if passed (moved behind player)
+          if (bar.position.z > playerGroup.position.z + 20) {
+            bar.position.z = playerGroup.position.z - state.trackLength + Math.random() * 50;
             bar.position.x = (Math.random() - 0.5) * (trackWidth - 4);
             bar.position.y = 4 + Math.random() * 3;
           }
@@ -985,8 +1060,8 @@
           obs.position.z += state.velocityZ * delta * 10;
 
           // Reset obstacle if passed
-          if (obs.position.z > 20) {
-            obs.position.z = -state.trackLength + Math.random() * 50;
+          if (obs.position.z > playerGroup.position.z + 20) {
+            obs.position.z = playerGroup.position.z - state.trackLength + Math.random() * 50;
             obs.position.x = (Math.random() - 0.5) * (trackWidth - 2);
           }
         });
@@ -1036,9 +1111,9 @@
           camera.lookAt(playerGroup.position.x, 1, playerGroup.position.z - 10);
         } else {
           camera.position.x = playerGroup.position.x;
-          camera.position.y = 1;
+          camera.position.y = 2;
           camera.position.z = playerGroup.position.z;
-          camera.lookAt(playerGroup.position.x, 10, playerGroup.position.z - 10);
+          camera.lookAt(playerGroup.position.x, 15, playerGroup.position.z - 5);
         }
 
         // Update HUD
